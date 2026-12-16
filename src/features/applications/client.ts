@@ -1,9 +1,21 @@
+import { queryOptions } from "@tanstack/react-query";
 import { workspaceClient } from "@/features/auth/workspace-client";
 import { application, type ApplicationValues } from "./schema";
 
 type Change = { action: "add"; values: ApplicationValues }
   | { action: "edit"; id: number; values: ApplicationValues }
   | { action: "delete"; id: number };
+
+export function applicationOptions(userId: number, endSession: () => void) {
+  const directory = applicationClient(userId, endSession);
+  return queryOptions({
+    queryKey: ["applications", userId],
+    queryFn: ({ signal }) => directory.load(signal),
+    retry: false,
+    staleTime: 30_000,
+    gcTime: 30_000,
+  });
+}
 
 export function applicationClient(userId: number, endSession: () => void) {
   const request = workspaceClient(userId, endSession);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, CircleAlert, Plus, Search, SearchX, X } from "lucide-react";
@@ -22,20 +23,32 @@ export function CompanyDirectory({ userId }: { userId: number }) {
   const [page, setPage] = useState(1);
   const changeSession = useSessionChange();
   const directory = companyClient(userId, () => changeSession("/login"));
-  const [selection, setSelection] = useState<Selection | null>(null);
+  const [localSelection, setSelection] = useState<Selection | null>(null);
   const client = useQueryClient();
   const query = useQuery(companyOptions(userId, () => changeSession("/login")));
+  const params = useSearchParams();
+  const selection: Selection | null = localSelection ?? (
+    query.isSuccess && params.get("new") === "1" ? { action: "add" } : null
+  );
+  function closeSelection() {
+    setSelection(null);
+    if (params.has("new")) window.history.replaceState(null, "", "/companies");
+  }
+
   const mutation = useMutation({
     mutationFn: directory.save,
     retry: false,
     onSuccess: async (_, change) => {
-      setSelection(null);
+      closeSelection();
       if (change.action === "add") {
         setSearch("");
         setPage(1);
       }
       const messages = { add: "Company added", edit: "Company updated", delete: "Company deleted" };
       toast.success(messages[change.action]);
+      if (change.action === "delete") {
+        await client.invalidateQueries({ queryKey: ["applications", userId] });
+      }
       await client.invalidateQueries({ queryKey: ["companies", userId] });
     },
     onError: error => toast.error(error.message),
@@ -55,7 +68,7 @@ export function CompanyDirectory({ userId }: { userId: number }) {
   const dialog = {
     pending: mutation.isPending,
     error: mutation.error?.message,
-    close: () => { setSelection(null); mutation.reset(); },
+    close: () => { closeSelection(); mutation.reset(); },
   };
 
   return (
