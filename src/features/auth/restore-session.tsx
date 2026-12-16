@@ -20,7 +20,7 @@ export function RestoreSession() {
       if (!active) return;
       if (status === 401) changeSession("/login");
       else if (error) setError(error);
-      else window.location.replace("/dashboard");
+      else window.location.reload();
     });
     return () => { active = false; };
   }, [client, changeSession]);
