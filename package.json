@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "test:session": "node --test tests/session.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
