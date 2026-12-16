@@ -30,7 +30,17 @@ Login, logout and failed renewal clear TanStack Query and replace the document t
 
 ## Authenticated workspace
 
-The `(workspace)` route group shares navigation and account controls across `/dashboard` and `/companies`. Layouts persist during navigation, so each page also checks its session. React's `cache` deduplicates the profile lookup within one server render. Only display names and email reach the navigation component.
+The `(workspace)` route group shares navigation and account controls across `/dashboard`, `/companies` and `/applications`. Layouts persist during navigation, so each page also checks its session. React's `cache` deduplicates the profile lookup within one server render. Only display names and email reach the navigation component.
+
+The shared workspace client retries once after session renewal. The server wrapper checks CSRF on mutations, verifies the session and binds Anythink calls to the authenticated user. The company lookup verifies both record ID and owner before returning display fields.
+
+## Applications
+
+The BFF maps `/api/applications` to `/entities/application/items`. It filters by the signed-in profile ID as text, checks every returned owner and verifies the record ID and ownership before a detail read, update or deletion. Strict input validation rejects a browser-supplied owner. Only creation writes the server-derived owner. Both create and edit verify the selected company's ID and ownership with a fresh server read.
+
+The application editor shares the account-scoped company query. Expanded company objects are reduced to IDs. Only the authenticated company directory supplies company names. The BFF validates each owner-filtered page before returning the collection. Search across titles, companies and notes and exact status filtering precede ten-row pagination. Successful mutations invalidate the account's application query. Empty 204 responses are never parsed.
+
+ApplyTrack requires a company, title and nonblank status. The editor suggests statuses already present in the user's records without imposing an undocumented enum. The live list returned `items` with expanded company objects and local midnight timestamps for both calendar dates. On list and detail reads, the server removes the exact `T00:00:00` suffix before validating the calendar day. Forms and writes keep `YYYY-MM-DD` without timezone conversion. Empty dates are omitted on creation, and clearing a saved date sends `null`. The project's required fields, date clearing, status restrictions and provider-side isolation need [live verification](application-verification.md).
 
 ## Companies
 

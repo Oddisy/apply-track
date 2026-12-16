@@ -1,5 +1,18 @@
 # Company verification
 
+## Pending final security checks
+
+The earlier browser requests returned the CSRF error “Request blocked. Reload this page and try again.” Those requests stopped before the ownership checks. Leave these items open until a valid same-origin request reaches the intended check and the persisted state has been verified.
+
+- [ ] Establish positive controls for both standard accounts using their own disposable records.
+- [ ] Check that the BFF rejects injected owners on create and attempts to transfer an owned record on update. Expect validation failures and unchanged ownership.
+- [ ] Confirm that cross-account company reads, updates and deletions fail in both directions. Re-read each record as its creator.
+- [ ] Verify direct Anythink row-level security separately, including unfiltered lists, counts, single-record reads, edits and deletes.
+- [ ] Verify direct Anythink enforcement for forged ownership on create and owner reassignment on update. Record grants and the custom owner field require separate checks.
+- [ ] Confirm that applications can only reference a company owned by the active account, including after changing an existing application's company.
+
+Record the date, account labels, response status and persisted outcome for each check. Exclude secrets and personal data. A CSRF rejection, expired session or missing role permission leaves the corresponding ownership test inconclusive.
+
 Use only two standard test accounts in project 46302082. Use unique disposable company names for this run and keep their IDs. Never use admin keys or share cookies, tokens, passwords, or unredacted network exports.
 
 ## ApplyTrack in two browser windows

@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useSessionChange } from "@/app/query-provider";
 import { CompanyEditor, DeleteCompany } from "./company-dialogs";
 import { CompanyTable } from "./company-table";
-import { companyClient } from "./client";
+import { companyClient, companyOptions } from "./client";
 import type { Company } from "./schema";
 
 type Selection = { action: "add" } | { action: "edit" | "delete"; row: Company };
@@ -24,12 +24,7 @@ export function CompanyDirectory({ userId }: { userId: number }) {
   const directory = companyClient(userId, () => changeSession("/login"));
   const [selection, setSelection] = useState<Selection | null>(null);
   const client = useQueryClient();
-  const query = useQuery({
-    queryKey: ["companies", userId],
-    queryFn: ({ signal }) => directory.load(signal),
-    retry: false,
-    gcTime: 0,
-  });
+  const query = useQuery(companyOptions(userId, () => changeSession("/login")));
   const mutation = useMutation({
     mutationFn: directory.save,
     retry: false,

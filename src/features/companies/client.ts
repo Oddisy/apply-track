@@ -1,4 +1,5 @@
-import { submitAuth } from "@/features/auth/submit";
+import { workspaceClient } from "@/features/auth/workspace-client";
+import { queryOptions } from "@tanstack/react-query";
 import { company, type CompanyInput } from "./schema";
 
 export type CompanyChange =
@@ -6,46 +7,30 @@ export type CompanyChange =
   | { action: "edit"; id: number; details: CompanyInput }
   | { action: "delete"; id: number };
 
-export function companyClient(userId: number, endSession: () => void) {
-  async function request(path: string, options: RequestInit) {
-    const send = () => fetch("/api/companies" + path, {
-      ...options,
-      headers: {
-        "X-ApplyTrack-User": String(userId),
-        "X-ApplyTrack": "1",
-        "Content-Type": "application/json",
-      },
-      cache: "no-store",
-      redirect: "error",
-    });
-    let response = await send();
-    if (response.status === 401) {
-      const renewed = await submitAuth("refresh");
-      if (renewed.status === 401) endSession();
-      if (renewed.error) throw new Error(renewed.error);
-      response = await send();
-      if (response.status === 401) endSession();
-    }
-    if (response.status === 409) window.location.reload();
-    if (!response.ok) {
-      const body = await response.json().catch(() => null);
-      throw new Error(body?.error || "Couldn’t complete the company request.");
-    }
-    return response;
-  }
+export function companyOptions(userId: number, endSession: () => void) {
+  const directory = companyClient(userId, endSession);
+  return queryOptions({
+    queryKey: ["companies", userId],
+    queryFn: ({ signal }) => directory.load(signal),
+    retry: false,
+    gcTime: 0,
+  });
+}
 
+export function companyClient(userId: number, endSession: () => void) {
+  const request = workspaceClient(userId, endSession);
   return {
     async load(signal: AbortSignal) {
-      const response = await request("", { signal });
+      const response = await request("companies", { signal });
       return company.array().parse(await response.json());
     },
     async save(change: CompanyChange) {
       if (change.action === "delete") {
-        await request("/" + change.id, { method: "DELETE" });
+        await request("companies/" + change.id, { method: "DELETE" });
         return;
       }
       const edit = change.action === "edit";
-      await request(edit ? "/" + change.id : "", {
+      await request(edit ? "companies/" + change.id : "companies", {
         method: edit ? "PUT" : "POST",
         body: JSON.stringify(change.details),
       });
