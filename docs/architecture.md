@@ -20,7 +20,9 @@ The [Anythink sign-in guide](https://docs.anythink.cloud/guides/authentication/s
 
 Auth POSTs require a matching Origin, JSON and a custom header to prevent CSRF. Proxies must preserve the public host and scheme. Responses use `private, no-store` and omit upstream errors and tokens. Both cookies are HttpOnly, SameSite=Lax and scoped to `/` so server pages can detect a renewable session. Production requires HTTPS and uses Secure cookies with the `__Host-` prefix.
 
-The dashboard and session API check the user's bearer token and active status through `GET /users/me` at the point of access. This adds a provider call and fails closed during outages. The public guide does not specify `validate-token`.
+The dashboard and session API call `GET /org/{project_id}/users/me` with the user's bearer token. Access requires HTTP 200 and a valid, active profile. Live checks returned 401 with `application/problem+json` for both missing and invalid bearer tokens. The BFF rejects 401 and 403 without parsing the error body. Unexpected statuses, malformed profiles and outages withhold private data and report temporary unavailability.
+
+This adds one provider call per access check. The project's `POST /auth/v1/validate-token` documentation lists a 200 result without defining how to distinguish valid and invalid tokens, so ApplyTrack does not use it.
 
 Access expires after `expires_in` seconds. With only a refresh token or a rejected access token, the dashboard withholds private content while a POST rotates the single-use token pair and verifies the new session. The refresh cookie lasts 30 days. Web Locks serialize session changes across supporting tabs. Logout attempts revocation and always clears both cookies locally. If revocation fails, the provider token may remain valid until expiry.
 

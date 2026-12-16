@@ -57,8 +57,8 @@ export async function revokeSession() {
 
 const profile = z.object({ first_name: z.string(), is_active: z.boolean() });
 
-export async function currentUser(token = "") {
-  if (!token) token = (await cookies()).get(accessCookie)?.value ?? "";
+export async function currentUser(accessToken?: string) {
+  const token = accessToken ?? (await cookies()).get(accessCookie)?.value;
   if (!token) return null;
   try {
     const response = await anythinkFetch(projectPath() + "/users/me", {
@@ -66,9 +66,10 @@ export async function currentUser(token = "") {
       signal: AbortSignal.timeout(10000),
     });
     if (response.status === 401 || response.status === 403) return null;
-    if (!response.ok) return "unavailable";
-    const user = profile.parse(await response.json());
-    return user.is_active ? user : null;
+    if (response.status !== 200) return "unavailable";
+    const user = profile.safeParse(await response.json());
+    if (!user.success) return "unavailable";
+    return user.data.is_active ? user.data : null;
   } catch {
     return "unavailable";
   }
