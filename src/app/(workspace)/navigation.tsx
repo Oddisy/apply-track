@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 const links = [
   { title: "Overview", icon: LayoutGrid, href: "/dashboard" },
-  { title: "Applications", icon: ClipboardList, href: null },
+  { title: "Applications", icon: ClipboardList, href: "/applications" },
   { title: "Companies", icon: Building2, href: "/companies" },
 ];
 
@@ -40,18 +40,13 @@ export function Navigation({ name, email }: { name: string; email?: string }) {
       {links.map(({ title, icon: Icon, href }) => {
         const active = href === path;
         const style = "flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium";
-        return href ? (
+        return (
           <Link key={title} href={href} onClick={() => setOpen(false)}
             aria-current={active ? "page" : undefined}
             className={cn(style, active ? "bg-accent text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
             <Icon className="size-[18px]" aria-hidden />{title}
             {active && <span className="ml-auto size-1.5 rounded-full bg-primary" />}
           </Link>
-        ) : (
-          <span key={title} aria-disabled="true" className={cn(style, "text-muted-foreground")}>
-            <Icon className="size-[18px]" aria-hidden />{title}
-            <span className="ml-auto rounded border px-1.5 py-0.5 text-[11px]">Soon</span>
-          </span>
         );
       })}
     </nav>

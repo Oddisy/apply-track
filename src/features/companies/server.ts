@@ -2,9 +2,8 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { currentUser, projectPath, sessionAccessToken } from "@/features/auth/server";
-import { checkMutation, reply } from "@/features/auth/http";
-import { anythinkFetch } from "@/lib/server/anythink";
+import { withWorkspace, privateJson, type Workspace } from "@/features/auth/workspace-server";
+import { reply } from "@/features/auth/http";
 import { company, companyInput } from "./schema";
 
 const record = company.extend({ owner: z.string().min(1) });
@@ -14,8 +13,16 @@ const list = z.union([
   z.object({ items: z.array(record), total_pages: pages }),
 ]);
 
-function json(value: unknown, status = 200) {
-  return NextResponse.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
+const path = "/entities/company/items";
+
+export async function ownedCompany(workspace: Workspace, id: number) {
+  if (!Number.isSafeInteger(id) || id < 1) return failure(400);
+  const existing = await workspace.call(path + "/" + id);
+  if (existing.status !== 200) return failure(existing.status);
+  const parsed = record.safeParse(await existing.json());
+  if (!parsed.success || parsed.data.id !== id) return failure(502);
+  if (parsed.data.owner !== String(workspace.userId)) return failure(404);
+  return company.parse(parsed.data);
 }
 
 function failure(status: number) {
@@ -29,32 +36,10 @@ function failure(status: number) {
   }
 }
 
-async function execute(request: Request, id?: string) {
-  if (request.method !== "GET") {
-    const rejected = checkMutation(request);
-    if (rejected) return rejected;
-  }
-  const token = await sessionAccessToken();
-  if (!token) return failure(401);
-  const user = await currentUser(token);
-  if (!user) return failure(401);
-  if (user === "unavailable" || !user.id) return reply(503, "Unable to verify your account.");
-
-  const owner = String(user.id);
-  // A stale tab cannot submit a pending change against a newly signed-in account.
-  const expected = request.headers.get("x-applytrack-user");
-  if (expected !== null && expected !== owner) return reply(409, "Your account changed. Reload this page.");
-  const path = projectPath() + "/entities/company/items";
-  const call = (suffix: string, method = "GET", body?: object) =>
-    anythinkFetch(path + suffix, {
-      method,
-      headers: {
-        Authorization: "Bearer " + token,
-        ...(body && { "Content-Type": "application/json" }),
-      },
-      body: body && JSON.stringify(body),
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(15000)]),
-    });
+async function execute(workspace: Workspace, request: Request, id?: string) {
+  const owner = String(workspace.userId);
+  const call = (suffix: string, method?: string, body?: object) =>
+    workspace.call(path + suffix, method, body);
 
   if (id === undefined && request.method === "GET") {
     // Fetch every owner-filtered page so search and counts span the entire directory.
@@ -79,17 +64,14 @@ async function execute(request: Request, id?: string) {
       if (records.size === before) return failure(502);
       page++;
     }
-    return json([...records.values()]);
+    return privateJson([...records.values()]);
   }
 
   if (id !== undefined) {
     if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) return failure(400);
-    const existing = await call("/" + id);
-    if (existing.status !== 200) return failure(existing.status);
-    const parsed = record.safeParse(await existing.json());
-    if (!parsed.success || parsed.data.id !== Number(id)) return failure(502);
-    if (parsed.data.owner !== owner) return failure(404);
-    if (request.method === "GET") return json(company.parse(parsed.data));
+    const existing = await ownedCompany(workspace, Number(id));
+    if (existing instanceof Response) return existing;
+    if (request.method === "GET") return privateJson(existing);
     if (request.method === "DELETE") {
       const deleted = await call("/" + id, "DELETE");
       return deleted.status === 204
@@ -112,10 +94,6 @@ async function execute(request: Request, id?: string) {
   return updated.status === 200 || updated.status === 204 ? reply() : failure(updated.status);
 }
 
-export async function companyRequest(request: Request, id?: string) {
-  try {
-    return await execute(request, id);
-  } catch {
-    return reply(503, "Company service unavailable. Please try again.");
-  }
+export function companyRequest(request: Request, id?: string) {
+  return withWorkspace(request, workspace => execute(workspace, request, id));
 }
