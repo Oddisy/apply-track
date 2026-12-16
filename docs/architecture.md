@@ -24,9 +24,21 @@ The dashboard and session API call `GET /org/{project_id}/users/me` with the use
 
 This adds one provider call per access check. The project's `POST /auth/v1/validate-token` documentation lists a 200 result without defining how to distinguish valid and invalid tokens, so ApplyTrack does not use it.
 
-Access expires after `expires_in` seconds. With only a refresh token or a rejected access token, the dashboard withholds private content while a POST rotates the single-use token pair and verifies the new session. The refresh cookie lasts 30 days. Web Locks serialize session changes across supporting tabs. Logout attempts revocation and always clears both cookies locally. If revocation fails, the provider token may remain valid until expiry.
+Access expires after `expires_in` seconds. With only a refresh token or a rejected access token, protected pages withhold private content while a POST rotates the single-use token pair and verifies the new session. A successful renewal reloads the current route. Concurrent callers in a tab share one renewal promise. Web Locks serialize session changes across supporting tabs. The refresh cookie lasts 30 days. Logout clears both cookies locally even if provider revocation fails.
 
 Login, logout and failed renewal clear TanStack Query and replace the document to discard router state. BroadcastChannel signals other tabs to clear and reload without transmitting credentials. Restoring a page from the browser's back-forward cache also triggers revalidation.
+
+## Authenticated workspace
+
+The `(workspace)` route group shares navigation and account controls across `/dashboard` and `/companies`. Layouts persist during navigation, so each page also checks its session. React's `cache` deduplicates the profile lookup within one server render. Only display names and email reach the navigation component.
+
+## Companies
+
+The BFF uses the signed-in user's bearer token for both `/users/me` and `/entities/company/items`. Create and update accept only a nonblank `name`. The server sets the small-text `owner` to the decimal profile ID on create and sends only `name` on update. It checks every list row and reads the record to check its ID and owner before returning, changing or deleting it. Mutations reuse the authentication CSRF checks. The browser's account header only detects stale tabs.
+
+This owner convention still needs [two-account verification](company-verification.md). Anythink [record grants](https://docs.anythink.cloud/guides/authentication/groups-and-row-level-security) are separate from a text field. The BFF cannot prevent direct API writes or make its ownership check and the following mutation atomic. Provider enforcement is essential.
+
+The BFF requests owner-filtered pages of 500, validates the project's `data` or [standard `items`](https://docs.anythink.cloud/reference/rest-api) envelope and returns only display fields. The browser searches the full directory and paginates ten rows at a time. This avoids assuming substring filter support but increases initial transfer for large directories. TanStack Query scopes data by account, discards inactive results and invalidates after writes. A 401 triggers the shared renewal flow and at most one retry.
 
 ## UI and forms
 

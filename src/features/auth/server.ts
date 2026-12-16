@@ -25,7 +25,7 @@ export function setSession(response: NextResponse, session?: z.infer<typeof toke
   });
 }
 
-function projectPath() {
+export function projectPath() {
   return "/org/" + encodeURIComponent(getAnythinkConfig().ANYTHINK_ORG_ID);
 }
 
@@ -55,10 +55,20 @@ export async function revokeSession() {
   if (token) await postAuth("logout", { token });
 }
 
-const profile = z.object({ first_name: z.string(), is_active: z.boolean() });
+const profile = z.object({
+  id: z.number().int().positive().optional(),
+  first_name: z.string(),
+  last_name: z.string().nullish(),
+  email: z.string().optional(),
+  is_active: z.boolean(),
+});
+
+export async function sessionAccessToken() {
+  return (await cookies()).get(accessCookie)?.value;
+}
 
 export async function currentUser(accessToken?: string) {
-  const token = accessToken ?? (await cookies()).get(accessCookie)?.value;
+  const token = accessToken ?? await sessionAccessToken();
   if (!token) return null;
   try {
     const response = await anythinkFetch(projectPath() + "/users/me", {

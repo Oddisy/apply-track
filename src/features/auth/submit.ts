@@ -1,14 +1,18 @@
 type Action = "login" | "register" | "logout" | "refresh" | "resend";
 
+let renewal: ReturnType<typeof send> | undefined;
+
 export async function submitAuth(action: Action, data: object = {}): Promise<{
   status: number;
   error?: string;
 }> {
   // Serialize cookie changes across tabs because refresh tokens are single use.
-  if (navigator.locks && action !== "register" && action !== "resend") {
-    return navigator.locks.request("applytrack-session", () => send(action, data));
-  }
-  return send(action, data);
+  const run = async () => navigator.locks && action !== "register" && action !== "resend"
+    ? navigator.locks.request("applytrack-session", () => send(action, data))
+    : send(action, data);
+  if (action !== "refresh") return run();
+  renewal ??= run().finally(() => { renewal = undefined; });
+  return renewal;
 }
 
 async function send(action: Action, data: object) {
