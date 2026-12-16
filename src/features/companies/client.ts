@@ -13,7 +13,8 @@ export function companyOptions(userId: number, endSession: () => void) {
     queryKey: ["companies", userId],
     queryFn: ({ signal }) => directory.load(signal),
     retry: false,
-    gcTime: 0,
+    staleTime: 30_000,
+    gcTime: 30_000,
   });
 }
 

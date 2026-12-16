@@ -53,3 +53,10 @@ The BFF requests owner-filtered pages of 500, validates the project's `data` or 
 ## UI and forms
 
 Tailwind v4 tokens in `src/app/globals.css` define the light palette, typography, and radii. The project owns the shadcn/ui component source, which allows local customization and requires reviewing upstream changes. Use Lucide for icons and React Hook Form with the Zod resolver for feature forms. Revalidate untrusted input on the server.
+## Dashboard analytics
+
+The overview reuses the account-scoped application and company queries used by the directories. Both BFF collections fetch every owner-checked page. Application and company mutations invalidate their respective query keys. A short 30-second stale window lets dashboard shortcuts and directory links reuse fresh data while account keys and the existing session-change cache clearing preserve isolation.
+
+Date filters select records by application date using the local calendar day, inclusive of today. Undated applications count in all-time totals and status breakdowns, and are omitted from bounded ranges and activity. Follow-ups and company totals always span all dates. Interview and offer conversion are current-stage counts divided by all applications in the selected range. They describe a snapshot because the entity stores no status history. Known aliases are documented in the dashboard; every other status remains visible as a separate breakdown row and stays in the denominator.
+
+Charts use accessible HTML bars with text labels and values, avoiding an additional chart dependency. The dashboard uses the existing application editor for quick-add links. The history of status changes and provider-backed row isolation remain outside this frontend's available evidence.

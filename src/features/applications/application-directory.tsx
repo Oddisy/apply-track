@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, Plus } from "lucide-react";
@@ -11,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { companyOptions } from "@/features/companies/client";
 import { ApplicationEditor, DeleteApplication } from "./application-dialogs";
 import { ApplicationList } from "./application-list";
-import { applicationClient } from "./client";
+import { applicationClient, applicationOptions } from "./client";
 import type { Application } from "./schema";
 
 type Selection = { action: "add" } | { action: "edit" | "delete"; entry: Application };
@@ -20,29 +21,37 @@ export function ApplicationDirectory({ userId }: { userId: number }) {
   const changeSession = useSessionChange();
   const directory = applicationClient(userId, () => changeSession("/login"));
   const client = useQueryClient();
-  const [selection, setSelection] = useState<Selection | null>(null);
+  const [localSelection, setSelection] = useState<Selection | null>(null);
   const companies = useQuery(companyOptions(userId, () => changeSession("/login")));
-  const queryKey = ["applications", userId];
-  const applications = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => directory.load(signal),
-    gcTime: 0,
-    retry: false,
-  });
+  const options = applicationOptions(userId, () => changeSession("/login"));
+  const applications = useQuery(options);
+  const params = useSearchParams();
+  const requestedId = params.get("edit");
+  const requested = applications.data?.find(entry => String(entry.id) === requestedId);
+  const selection: Selection | null = localSelection ?? (
+    !applications.isSuccess || !companies.isSuccess ? null
+      : params.get("new") === "1" ? { action: "add" }
+      : requested ? { action: "edit", entry: requested } : null
+  );
+  function closeSelection() {
+    setSelection(null);
+    if (params.has("new") || params.has("edit")) window.history.replaceState(null, "", "/applications");
+  }
+
   const mutation = useMutation({
     mutationFn: directory.save,
     retry: false,
     onSuccess: async (_, change) => {
-      setSelection(null);
+      closeSelection();
       toast.success({ add: "Application added", edit: "Application updated", delete: "Application deleted" }[change.action]);
-      await client.invalidateQueries({ queryKey });
+      await client.invalidateQueries({ queryKey: options.queryKey });
     },
     onError: error => toast.error(error.message),
   });
   const dialog = {
     pending: mutation.isPending,
     error: mutation.error?.message,
-    close: () => { setSelection(null); mutation.reset(); },
+    close: () => { closeSelection(); mutation.reset(); },
   };
   const error = companies.error || applications.error;
   const names = new Map(companies.data?.map(company => [company.id, company.name]));
@@ -60,6 +69,9 @@ export function ApplicationDirectory({ userId }: { userId: number }) {
           <Plus /> Add application
         </Button>
       </PageHeader>
+      {requestedId && applications.isSuccess && !requested && (
+        <p role="alert">This application is no longer available.</p>
+      )}
       {error ? (
         <section role="alert" className="grid justify-items-center gap-3 rounded-xl border bg-card px-6 py-16 text-center">
           <CircleAlert className="size-7 text-muted-foreground" aria-hidden />
