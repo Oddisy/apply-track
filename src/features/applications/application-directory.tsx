@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, Plus } from "lucide-react";
+import { CircleAlert, Plus, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/app/(workspace)/page-header";
 import { useSessionChange } from "@/app/query-provider";
@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { companyOptions } from "@/features/companies/client";
 import { ApplicationEditor, DeleteApplication } from "./application-dialogs";
 import { ApplicationList } from "./application-list";
+import { ApplicationImport } from "./application-import";
 import { applicationClient, applicationOptions } from "./client";
 import type { Application } from "./schema";
 
@@ -64,10 +65,19 @@ export function ApplicationDirectory({ userId }: { userId: number }) {
   return (
     <>
       <PageHeader title="Applications" description="Track your job applications and their progress.">
-        <Button disabled={!applications.isSuccess || !companies.isSuccess || mutation.isPending}
-          onClick={() => setSelection({ action: "add" })}>
-          <Plus /> Add application
-        </Button>
+        <div className="flex gap-2">
+          <ApplicationImport userId={userId} companies={companies.data ?? []} applications={applications.data ?? []}
+            enabled={applications.isSuccess && companies.isSuccess} onComplete={async () => {
+              await Promise.all([
+                client.invalidateQueries({ queryKey: options.queryKey }),
+                client.invalidateQueries({ queryKey: ["companies", userId] }),
+              ]);
+            }} />
+          <Button disabled={!applications.isSuccess || !companies.isSuccess || mutation.isPending}
+            onClick={() => setSelection({ action: "add" })}>
+            <Plus /> Add application
+          </Button>
+        </div>
       </PageHeader>
       {requestedId && applications.isSuccess && !requested && (
         <p role="alert">This application is no longer available.</p>
